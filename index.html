@@ -1,0 +1,2133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>摄影曝光学习系统 - 虚拟相机导师</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --body-bg: #0d0d0d;
+      --card-bg: #1a1a1a;
+      --card-hover: #242424;
+      --btn-bg: #2d2d2d;
+      --btn-active: #e53935;
+      --accent-green: #00ff88;
+      --accent-red: #ff6b6b;
+      --accent-yellow: #ffd93d;
+      --accent-blue: #64b5f6;
+      --text-primary: #e0e0e0;
+      --text-secondary: #888888;
+      --border-color: #333333;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Noto Sans SC', sans-serif;
+      background: var(--body-bg);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      padding: 30px 0;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 30px;
+    }
+
+    .header h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: 2rem;
+      color: var(--text-primary);
+      letter-spacing: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 15px;
+    }
+
+    .header h1::before {
+      content: '📷';
+    }
+
+    .header p {
+      color: var(--text-secondary);
+      margin-top: 10px;
+      font-size: 0.95rem;
+    }
+
+    /* Main Layout */
+    .main-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+    }
+
+    @media (max-width: 900px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* 手机横屏模式 - 预览和参数并排显示 */
+    @media (max-height: 500px) and (orientation: landscape) {
+      .container {
+        max-width: 100%;
+        padding: 10px;
+      }
+
+      .header {
+        padding: 10px 0;
+        margin-bottom: 10px;
+      }
+
+      .header h1 {
+        font-size: 1.2rem;
+      }
+
+      .header p {
+        display: none;
+      }
+
+      .main-layout {
+        grid-template-columns: 1fr 1fr;
+        gap: 15px;
+      }
+
+      .viewfinder {
+        padding: 10px;
+      }
+
+      .preview-area {
+        min-height: 180px;
+      }
+
+      .preview-image {
+        height: 180px;
+      }
+
+      #noiseCanvas {
+        height: 180px;
+      }
+
+      .exposure-indicator {
+        margin-top: 10px;
+        padding: 8px;
+      }
+
+      .indicator-bar {
+        height: 16px;
+      }
+
+      .control-panel {
+        gap: 10px;
+      }
+
+      .panel-section {
+        padding: 12px;
+      }
+
+      .section-title {
+        margin-bottom: 10px;
+      }
+
+      .mode-grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+
+      .mode-btn {
+        padding: 8px 5px;
+      }
+
+      .mode-btn .mode-letter {
+        font-size: 1rem;
+      }
+
+      .mode-btn .mode-name {
+        font-size: 0.6rem;
+      }
+
+      .scene-grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+      }
+
+      .scene-btn {
+        padding: 8px 5px;
+      }
+
+      .scene-btn .scene-icon {
+        font-size: 1.2rem;
+      }
+
+      .scene-btn .scene-letter {
+        font-size: 0.8rem;
+      }
+
+      .param-controls {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+
+      .param-group {
+        padding: 10px;
+      }
+
+      .param-label {
+        font-size: 0.65rem;
+        margin-bottom: 5px;
+      }
+
+      .param-value {
+        font-size: 1.2rem;
+        margin-bottom: 5px;
+        min-height: 28px;
+      }
+
+      .dial-btn {
+        width: 30px;
+        height: 30px;
+        font-size: 1rem;
+      }
+
+      .comp-group {
+        margin-top: 8px;
+      }
+
+      .comp-controls {
+        gap: 10px;
+      }
+
+      .result-section {
+        margin-top: 15px;
+        padding: 15px;
+      }
+
+      .welcome-section {
+        display: none;
+      }
+    }
+
+    /* 超小横屏（更窄的手机） */
+    @media (max-height: 400px) and (orientation: landscape) {
+      .mode-btn .mode-name,
+      .scene-btn .scene-letter {
+        display: none;
+      }
+
+      .param-group {
+        padding: 6px;
+      }
+
+      .param-label {
+        margin-bottom: 3px;
+      }
+
+      .param-value {
+        font-size: 1rem;
+        margin-bottom: 3px;
+        min-height: 24px;
+      }
+
+      .dial-btn {
+        width: 26px;
+        height: 26px;
+        font-size: 0.9rem;
+      }
+    }
+
+    /* Camera Viewfinder */
+    .viewfinder {
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 20px;
+      border: 2px solid var(--border-color);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .viewfinder::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--btn-active), #ff8a80, var(--btn-active));
+    }
+
+    .viewfinder-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .viewfinder-label {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+    }
+
+    .scene-badge {
+      background: var(--btn-bg);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      color: var(--accent-green);
+    }
+
+        .preview-area {
+          background: #000;
+          border-radius: 8px;
+          padding: 0;
+          min-height: 280px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          position: relative;
+          overflow: hidden;
+        }
+
+        .preview-image {
+          width: 100%;
+          height: 280px;
+          object-fit: cover;
+          border-radius: 8px;
+          position: relative;
+          z-index: 1;
+        }
+
+        .preview-image.load-error::before {
+          content: '图片加载中...';
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          color: var(--text-secondary);
+        }
+
+    .preview-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: transparent;
+      transition: background 0.5s ease;
+      pointer-events: none;
+    }
+
+    .preview-overlay.over { background: rgba(255, 107, 107, 0.25); }
+    .preview-overlay.under { background: rgba(255, 217, 61, 0.2); }
+
+    .exposure-indicator {
+      margin-top: 20px;
+      padding: 15px;
+      background: rgba(0,0,0,0.5);
+      border-radius: 8px;
+    }
+
+    .indicator-label {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .indicator-bar {
+      height: 24px;
+      background: linear-gradient(90deg, var(--accent-blue) 0%, var(--accent-green) 35%, var(--accent-yellow) 65%, var(--accent-red) 100%);
+      border-radius: 4px;
+      position: relative;
+    }
+
+    .indicator-ticks {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 4px;
+      padding: 0 2px;
+    }
+
+    .indicator-tick {
+      font-size: 0.65rem;
+      color: var(--text-secondary);
+      font-family: 'Orbitron', monospace;
+      position: relative;
+    }
+
+    .indicator-tick::before {
+      content: '';
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      width: 1px;
+      height: 4px;
+      background: var(--text-secondary);
+    }
+
+    .indicator-tick.center {
+      color: var(--accent-green);
+      font-weight: bold;
+    }
+
+    .indicator-tick.center::before {
+      background: var(--accent-green);
+      height: 6px;
+    }
+
+    .indicator-marker {
+      position: absolute;
+      top: -8px;
+      width: 4px;
+      height: 40px;
+      background: white;
+      border-radius: 2px;
+      transition: left 0.4s ease-out, box-shadow 0.3s ease;
+      transform: translateX(-50%);
+      z-index: 2;
+    }
+
+    .indicator-marker.center { box-shadow: 0 0 10px var(--accent-green); }
+
+    .indicator-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      margin-top: 5px;
+      font-family: 'Orbitron', monospace;
+    }
+
+    /* Control Panel */
+    .control-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .panel-section {
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid var(--border-color);
+    }
+
+    .section-title {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-title::before {
+      content: '';
+      width: 4px;
+      height: 16px;
+      background: var(--btn-active);
+      border-radius: 2px;
+    }
+
+    /* Mode Selection */
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .mode-btn {
+      background: var(--btn-bg);
+      border: 2px solid transparent;
+      border-radius: 8px;
+      padding: 15px 10px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+
+    .mode-btn:hover {
+      background: var(--card-hover);
+    }
+
+    .mode-btn.active {
+      border-color: var(--btn-active);
+      background: rgba(229, 57, 53, 0.15);
+    }
+
+    .mode-btn .mode-letter {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: block;
+    }
+
+    .mode-btn .mode-name {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .mode-btn.active .mode-letter { color: var(--btn-active); }
+
+    /* Scene Selection */
+    .scene-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .scene-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .scene-btn {
+      background: var(--btn-bg);
+      border: 2px solid transparent;
+      border-radius: 8px;
+      padding: 12px 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+
+    .scene-btn:hover {
+      background: var(--card-hover);
+    }
+
+    .scene-btn.active {
+      border-color: var(--accent-green);
+      background: rgba(0, 255, 136, 0.1);
+    }
+
+    .scene-btn .scene-icon {
+      font-size: 1.5rem;
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .scene-btn .scene-letter {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    .scene-btn.active .scene-letter { color: var(--accent-green); }
+
+    /* Parameter Controls */
+    .param-controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+    }
+
+    @media (max-width: 500px) {
+      .param-controls { grid-template-columns: 1fr; }
+    }
+
+    .param-group {
+      background: rgba(0,0,0,0.3);
+      border-radius: 10px;
+      padding: 15px;
+      text-align: center;
+    }
+
+    .param-group.disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    .param-label {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .param-value {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.5rem;
+      color: var(--accent-green);
+      margin-bottom: 10px;
+      min-height: 36px;
+    }
+
+    .param-value.error {
+      color: var(--accent-red);
+      font-size: 0.9rem;
+    }
+
+    .param-dial {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .dial-btn {
+      width: 36px;
+      height: 36px;
+      border: none;
+      border-radius: 50%;
+      background: var(--btn-bg);
+      color: var(--text-primary);
+      font-size: 1.2rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dial-btn:hover {
+      background: var(--btn-active);
+      transform: scale(1.1);
+    }
+
+    .dial-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* EV Compensation */
+    .comp-group {
+      margin-top: 15px;
+    }
+
+    .comp-group.hidden { display: none; }
+
+    .comp-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 15px;
+    }
+
+    /* Result Section */
+    .result-section {
+      margin-top: 30px;
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 25px;
+      border: 1px solid var(--border-color);
+      display: none;
+      animation: fadeInUp 0.4s ease;
+    }
+
+    .result-section.visible { display: block; }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 15px;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .result-mode {
+      font-family: 'Orbitron', monospace;
+      font-size: 1.2rem;
+      color: var(--btn-active);
+    }
+
+    .result-params {
+      display: flex;
+      gap: 20px;
+      font-family: 'Orbitron', monospace;
+      font-size: 1.1rem;
+    }
+
+    .result-params span {
+      color: var(--accent-green);
+    }
+
+    .result-ev {
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.9rem;
+    }
+
+    .result-ev.accurate { background: rgba(0, 255, 136, 0.2); color: var(--accent-green); }
+    .result-ev.over { background: rgba(255, 107, 107, 0.2); color: var(--accent-red); }
+    .result-ev.under { background: rgba(255, 217, 61, 0.2); color: var(--accent-yellow); }
+
+    .result-content {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 25px;
+    }
+
+    @media (max-width: 700px) {
+      .result-content { grid-template-columns: 1fr; }
+    }
+
+    .preview-card, .feedback-card {
+      background: rgba(0,0,0,0.3);
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .card-title {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title::before {
+      content: '';
+      width: 3px;
+      height: 14px;
+      background: var(--accent-green);
+      border-radius: 2px;
+    }
+
+    .preview-text {
+      font-size: 0.9rem;
+      line-height: 1.8;
+      color: var(--text-primary);
+    }
+
+    .feedback-text {
+      font-family: 'Noto Serif SC', serif;
+      font-size: 0.95rem;
+      line-height: 1.9;
+      color: var(--text-primary);
+    }
+
+    .feedback-text .highlight {
+      color: var(--accent-green);
+      font-weight: 600;
+    }
+
+    .feedback-text .warning {
+      color: var(--accent-yellow);
+    }
+
+    .feedback-text .danger {
+      color: var(--accent-red);
+    }
+
+    .suggestion {
+      margin-top: 15px;
+      padding: 12px;
+      background: rgba(100, 181, 246, 0.1);
+      border-left: 3px solid var(--accent-blue);
+      border-radius: 0 8px 8px 0;
+      font-size: 0.85rem;
+    }
+
+    /* Histogram */
+    .histogram-container {
+      margin-top: 15px;
+      padding: 12px;
+      background: rgba(0, 0, 0, 0.5);
+      border-radius: 8px;
+      display: block !important;
+    }
+
+    .histogram-label {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .histogram-wrapper {
+      position: relative;
+    }
+
+    .histogram-canvas {
+      display: block;
+      width: 100%;
+      height: 100px;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 4px;
+    }
+
+    .histogram-scale {
+      position: relative;
+      height: 16px;
+      margin-top: 4px;
+    }
+
+    .histogram-scale span {
+      position: absolute;
+      font-size: 0.6rem;
+      color: var(--text-secondary);
+      transform: translateX(-50%);
+    }
+
+    .histogram-scale span:nth-child(1) { left: 0%; }
+    .histogram-scale span:nth-child(2) { left: 25%; }
+    .histogram-scale span:nth-child(3) { left: 50%; }
+    .histogram-scale span:nth-child(4) { left: 75%; }
+    .histogram-scale span:nth-child(5) { left: 100%; }
+
+    .histogram-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 2px;
+    }
+
+    .histogram-labels span {
+      font-size: 0.5rem;
+      color: var(--text-secondary);
+      opacity: 0.7;
+    }
+
+    .histogram-labels .shadow-label {
+      color: #2196f3;
+    }
+
+    .histogram-labels .highlight-label {
+      color: #f44336;
+    }
+
+    .suggestion-title {
+      color: var(--accent-blue);
+      font-weight: 500;
+      margin-bottom: 5px;
+    }
+
+    /* Error Message */
+    .error-message {
+      background: rgba(255, 107, 107, 0.15);
+      border: 1px solid var(--accent-red);
+      border-radius: 8px;
+      padding: 15px;
+      margin-top: 15px;
+      color: var(--accent-red);
+      font-size: 0.85rem;
+      display: none;
+    }
+
+    .error-message.visible { display: block; }
+
+    /* Welcome Message */
+    .welcome-section {
+      text-align: center;
+      padding: 60px 30px;
+      background: var(--card-bg);
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      margin-bottom: 30px;
+    }
+
+    .welcome-section h2 {
+      font-size: 1.5rem;
+      margin-bottom: 20px;
+      color: var(--text-primary);
+    }
+
+    .welcome-section p {
+      color: var(--text-secondary);
+      max-width: 600px;
+      margin: 0 auto 30px;
+      line-height: 1.8;
+    }
+
+    .scene-intro {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      text-align: left;
+      margin-top: 30px;
+    }
+
+    .scene-intro-item {
+      background: rgba(0,0,0,0.3);
+      padding: 15px;
+      border-radius: 8px;
+      border-left: 3px solid var(--btn-active);
+    }
+
+    .scene-intro-item h4 {
+      color: var(--accent-green);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scene-intro-item p {
+      font-size: 0.85rem;
+      margin: 0;
+      color: var(--text-secondary);
+    }
+
+    .example-format {
+      background: rgba(0,0,0,0.5);
+      padding: 15px 25px;
+      border-radius: 8px;
+      font-family: 'Orbitron', monospace;
+      color: var(--accent-green);
+      display: inline-block;
+      margin-top: 20px;
+    }
+
+    /* Utility */
+    .hidden { display: none !important; }
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>PHOTOGRAPHY EXPOSURE</h1>
+      <p>摄影曝光三参数学习系统 - 虚拟相机导师</p>
+    </header>
+
+    <!-- Welcome Section -->
+    <section class="welcome-section" id="welcomeSection">
+      <h2>欢迎使用摄影曝光学习系统</h2>
+      <p>在这里，你可以安全地实验光圈、快门、ISO的组合，观察它们如何影响最终照片。系统将根据你的参数设置，实时计算曝光值并生成专业的摄影指导反馈。</p>
+      <div class="scene-intro">
+        <div class="scene-intro-item">
+          <h4>A - 晴天户外人像</h4>
+          <p>光线充足，适合练习大光圈虚化效果。基准：ISO 100, 1/250s, f/2.8</p>
+        </div>
+        <div class="scene-intro-item">
+          <h4>B - 室内弱光静物</h4>
+          <p>光线较暗，考验高ISO噪点控制和相机防抖。基准：ISO 800, 1/60s, f/4</p>
+        </div>
+        <div class="scene-intro-item">
+          <h4>C - 运动抓拍</h4>
+          <p>需要高速快门冻结快速移动的主体。基准：ISO 400, 1/1000s, f/5.6</p>
+        </div>
+        <div class="scene-intro-item">
+          <h4>D - 夜景风光</h4>
+          <p>极暗光环境，挑战高感光度。基准：ISO 3200, 10s, f/2.8</p>
+        </div>
+      </div>
+      <div class="example-format">输入格式：模式 + 空格 + 场景（如 Av A / M B）</div>
+    </section>
+
+    <!-- Main Content -->
+    <div class="main-layout" id="mainContent">
+      <!-- Viewfinder -->
+      <div class="viewfinder">
+        <div class="viewfinder-header">
+          <span class="viewfinder-label">Viewfinder</span>
+          <span class="scene-badge" id="sceneBadge">选择场景</span>
+        </div>
+
+        <div class="preview-area">
+          <img class="preview-image" id="previewImage" src="" alt="预览" crossorigin="anonymous">
+          <canvas id="noiseCanvas" style="position:absolute;top:0;left:0;width:100%;height:280px;border-radius:8px;pointer-events:none;z-index:2;"></canvas>
+          <div class="preview-overlay" id="previewOverlay"></div>
+        </div>
+
+        <!-- Histogram -->
+        <div class="histogram-container">
+          <div class="histogram-label">直方图</div>
+          <div class="histogram-wrapper">
+            <canvas class="histogram-canvas" id="histogramCanvas"></canvas>
+            <div class="histogram-scale">
+              <span>0</span>
+              <span>64</span>
+              <span>128</span>
+              <span>192</span>
+              <span>255</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="exposure-indicator">
+          <div class="indicator-label">
+            <span>过曝</span>
+            <span>曝光指示</span>
+            <span>欠曝</span>
+          </div>
+          <div class="indicator-bar">
+            <div class="indicator-marker center" id="indicatorMarker"></div>
+          </div>
+          <div class="indicator-ticks">
+            <span class="indicator-tick">-6</span>
+            <span class="indicator-tick">-4</span>
+            <span class="indicator-tick">-2</span>
+            <span class="indicator-tick center">0</span>
+            <span class="indicator-tick">+2</span>
+            <span class="indicator-tick">+4</span>
+            <span class="indicator-tick">+6</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Control Panel -->
+      <div class="control-panel">
+        <!-- Mode Selection -->
+        <div class="panel-section">
+          <div class="section-title">相机模式</div>
+          <div class="mode-grid">
+            <button class="mode-btn" data-mode="P">
+              <span class="mode-letter">P</span>
+              <span class="mode-name">程序自动</span>
+            </button>
+            <button class="mode-btn" data-mode="Av">
+              <span class="mode-letter">Av</span>
+              <span class="mode-name">光圈优先</span>
+            </button>
+            <button class="mode-btn" data-mode="Tv">
+              <span class="mode-letter">Tv</span>
+              <span class="mode-name">快门优先</span>
+            </button>
+            <button class="mode-btn active" data-mode="M">
+              <span class="mode-letter">M</span>
+              <span class="mode-name">手动模式</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scene Selection -->
+        <div class="panel-section">
+          <div class="section-title">拍摄场景</div>
+          <div class="scene-grid">
+            <button class="scene-btn" data-scene="A">
+              <span class="scene-icon">☀️</span>
+              <span class="scene-letter">A</span>
+            </button>
+            <button class="scene-btn active" data-scene="B">
+              <span class="scene-icon">🏠</span>
+              <span class="scene-letter">B</span>
+            </button>
+            <button class="scene-btn" data-scene="C">
+              <span class="scene-icon">🏃</span>
+              <span class="scene-letter">C</span>
+            </button>
+            <button class="scene-btn" data-scene="D">
+              <span class="scene-icon">🌃</span>
+              <span class="scene-letter">D</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Parameter Controls -->
+        <div class="panel-section">
+          <div class="section-title">参数设置</div>
+          <div class="param-controls">
+            <!-- Aperture -->
+            <div class="param-group" id="apertureGroup">
+              <div class="param-label">光圈 f/</div>
+              <div class="param-value" id="apertureValue">4.0</div>
+              <div class="param-dial">
+                <button class="dial-btn" data-param="aperture" data-dir="-">−</button>
+                <button class="dial-btn" data-param="aperture" data-dir="+">+</button>
+              </div>
+            </div>
+
+            <!-- Shutter -->
+            <div class="param-group" id="shutterGroup">
+              <div class="param-label">快门 1/</div>
+              <div class="param-value" id="shutterValue">60</div>
+              <div class="param-dial">
+                <button class="dial-btn" data-param="shutter" data-dir="-">−</button>
+                <button class="dial-btn" data-param="shutter" data-dir="+">+</button>
+              </div>
+            </div>
+
+            <!-- ISO -->
+            <div class="param-group" id="isoGroup">
+              <div class="param-label">ISO</div>
+              <div class="param-value" id="isoValue">800</div>
+              <div class="param-dial">
+                <button class="dial-btn" data-param="iso" data-dir="-">−</button>
+                <button class="dial-btn" data-param="iso" data-dir="+">+</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- EV Compensation (P mode) -->
+          <div class="comp-group hidden" id="compGroup">
+            <div class="param-label">曝光补偿</div>
+            <div class="comp-controls">
+              <button class="dial-btn" id="compMinus">−</button>
+              <span class="param-value" id="compValue" style="font-size: 1.2rem;">0</span>
+              <button class="dial-btn" id="compPlus">+</button>
+              <span style="font-size: 0.8rem; color: var(--text-secondary);">EV</span>
+            </div>
+          </div>
+
+          <div class="error-message" id="errorMessage"></div>
+        </div>
+
+        <!-- Quick Reference -->
+        <div class="panel-section">
+          <div class="section-title">场景基准参数</div>
+          <div id="baseParams" style="font-family: 'Orbitron', monospace; font-size: 0.9rem; color: var(--text-secondary);">
+            ISO 800 | 1/60s | f/4
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result Section -->
+    <section class="result-section" id="resultSection">
+      <div class="result-header">
+        <div class="result-mode" id="resultMode">M 手动模式</div>
+        <div class="result-params">
+          <span id="resultAperture">f/4.0</span>
+          <span id="resultShutter">1/60s</span>
+          <span id="resultISO">ISO 800</span>
+        </div>
+        <div class="result-ev" id="resultEV">EV 0.0</div>
+      </div>
+
+      <div class="result-content">
+        <div class="preview-card">
+          <div class="card-title">样张预览</div>
+          <p class="preview-text" id="previewText"></p>
+        </div>
+
+        <div class="feedback-card">
+          <div class="card-title">导师点评</div>
+          <p class="feedback-text" id="feedbackText"></p>
+          <div class="suggestion" id="suggestionBox" style="display: none;">
+            <div class="suggestion-title">💡 调整建议</div>
+            <p id="suggestionText"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ========== Configuration Data ==========
+    // 标准整档光圈值
+    const APERTURES = [1.0, 1.4, 2.0, 2.8, 4.0, 5.6, 8.0, 11, 16, 22, 32, 45, 64];
+    // 快门数组：从快到慢
+    // 正数表示秒（如 30 = 30秒），负数表示分数快门的分母（如 -8000 = 1/8000秒）
+    const SHUTTERS = [-8000, -4000, -2000, -1000, -500, -250, -125, -60, -30, -15, -8, -4, -2, 1, 2, 4, 8, 15, 30];
+    // 显示标签
+    const SHUTTER_LABELS = ['1/8000', '1/4000', '1/2000', '1/1000', '1/500', '1/250', '1/125', '1/60', '1/30', '1/15', '1/8', '1/4', '1/2', '1s', '2s', '4s', '8s', '15s', '30s'];
+    // 标准整档ISO值
+    const ISOS = [100, 200, 400, 800, 1600, 3200, 6400, 12800];
+
+    const SCENES = {
+      A: {
+        name: '晴天户外人像',
+        icon: '☀️',
+        base: { iso: 100, shutter: -250, aperture: 2.8 },  // 1/250s
+        ev: 12 // 阳光充足场景EV值
+      },
+      B: {
+        name: '室内弱光静物',
+        icon: '🏠',
+        base: { iso: 800, shutter: -60, aperture: 4 },  // 1/60s
+        ev: 10 // 室内场景EV值
+      },
+      C: {
+        name: '运动抓拍',
+        icon: '🏃',
+        base: { iso: 400, shutter: -1000, aperture: 5.6 },  // 1/1000s
+        ev: 14 // 明亮运动场景EV值
+      },
+      D: {
+        name: '夜景风光',
+        icon: '🌃',
+        base: { iso: 3200, shutter: 15, aperture: 2.8 },  // 15s
+        ev: 8 // 极暗夜景EV值
+      }
+    };
+
+    // ========== State ==========
+    let state = {
+      mode: 'M',
+      scene: 'A',
+      aperture: 4.0,
+      shutter: -60,  // 1/60s
+      iso: 800,
+      evComp: 0,
+      error: null
+    };
+
+    // ========== Utility Functions ==========
+    function findClosestStandard(value, array) {
+      let closest = array[0];
+      let minDiff = Math.abs(value - array[0]);
+      for (let i = 1; i < array.length; i++) {
+        const diff = Math.abs(value - array[i]);
+        if (diff < minDiff) {
+          minDiff = diff;
+          closest = array[i];
+        }
+      }
+      return closest;
+    }
+
+    function getIndex(value, array) {
+      return array.indexOf(value);
+    }
+
+    // 将快门秒数转换为数组中的值
+    // 秒数 >= 1：保持正数（如 2 = 2秒）
+    // 秒数 < 1：转为负数（如 -125 = 1/125秒）
+    function secondsToShutterValue(seconds) {
+      if (seconds >= 1) {
+        return Math.round(seconds);
+      } else {
+        return -Math.round(1 / seconds);
+      }
+    }
+
+    // 找到最接近的快门档位
+    function findClosestShutter(targetSeconds) {
+      // 先将目标秒数转换为数组值
+      const targetValue = typeof targetSeconds === 'number' ? secondsToShutterValue(targetSeconds) : targetSeconds;
+
+      // 如果目标值在数组中，直接返回
+      if (SHUTTERS.includes(targetValue)) {
+        return targetValue;
+      }
+
+      // 转换为秒数进行对比
+      const targetSec = targetValue > 0 ? targetValue : 1 / (-targetValue);
+
+      let closest = SHUTTERS[0];
+      let closestSec = SHUTTERS[0] > 0 ? SHUTTERS[0] : 1 / (-SHUTTERS[0]);
+      let minDiff = Math.abs(targetSec - closestSec);
+
+      for (let i = 1; i < SHUTTERS.length; i++) {
+        const s = SHUTTERS[i];
+        const sec = s > 0 ? s : 1 / (-s);
+        const diff = Math.abs(targetSec - sec);
+        if (diff < minDiff) {
+          minDiff = diff;
+          closest = s;
+          closestSec = sec;
+        }
+      }
+      return closest;
+    }
+
+    function validateAperture(f) {
+      const std = findClosestStandard(f, APERTURES);
+      if (!APERTURES.includes(f)) {
+        return { valid: false, nearest: std, message: `f/${f} 不是标准档位，最接近的是 f/${std}` };
+      }
+      return { valid: true, value: f };
+    }
+
+    function validateShutter(s) {
+      // Handle both fraction and seconds
+      if (s <= 1) {
+        const fraction = Math.round(1 / s);
+        const closest = findClosestStandard(fraction, SHUTTERS);
+        if (!SHUTTERS.includes(fraction)) {
+          return { valid: false, nearest: closest, label: SHUTTER_LABELS[SHUTTERS.indexOf(closest)], message: `快门 ${s}s 不是标准档位` };
+        }
+        return { valid: true, value: fraction };
+      }
+      return { valid: true, value: s };
+    }
+
+    function validateISO(iso) {
+      const std = findClosestStandard(iso, ISOS);
+      if (!ISOS.includes(iso)) {
+        return { valid: false, nearest: std, message: `ISO ${iso} 不是标准档位，最接近的是 ISO ${std}` };
+      }
+      return { valid: true, value: iso };
+    }
+
+    // ========== EV Calculation ==========
+    // EV 0 基准：ISO 100, 1秒, f/1
+    // EV = 光圈档位 + 快门档位 + ISO档位
+    // 光圈：f/1是0，每大1档(f*√2) EV+1
+    // 快门：1秒是0，每快1档(÷2) EV+1
+    // ISO：100是0，每高1档(*2) EV+1
+    // shutter：正数=秒数，负数=分数快门分母（如-250=1/250s）
+    function calculateEV(aperture, shutter, iso) {
+      // 光圈EV：f/1 → f/8 = log2(8)/log2(√2) = 3/0.5 = 6档
+      // 简化：2*log2(f) = log2(f²)
+      const apertureEV = 2 * Math.log2(aperture);
+
+      // 快门EV：1秒=0，1秒→1/250=log2(250)≈8档
+      // shutter > 0: 秒数, shutter < 0: 1/(-shutter)
+      let shutterSeconds = shutter > 0 ? shutter : 1 / (-shutter);
+      const shutterEV = Math.log2(1 / shutterSeconds);
+
+      // ISO EV：ISO越高，总EV越低（照片越亮）
+      const isoEV = -Math.log2(iso / 100);
+
+      return apertureEV + shutterEV + isoEV;
+    }
+
+    // ========== Mode Logic ==========
+    function getSceneEV(scene) {
+      const base = SCENES[scene].base;
+      // 场景基准EV：代表这个场景应有的正确曝光EV值
+      // 数值越高表示场景越暗，数值越低表示场景越亮
+      return calculateEV(base.aperture, base.shutter, base.iso);
+    }
+
+    function calculateAutoParams(mode) {
+      const sceneEV = getSceneEV(state.scene);
+      // evComp直接作用于最终曝光：+evComp = 过曝（照片变亮）
+      const targetEV = sceneEV - state.evComp;
+
+      let aperture = state.aperture;
+      let shutter = state.shutter;
+      let iso = state.iso;
+      let autoCalc = { aperture: false, shutter: false };
+
+      switch (mode) {
+        case 'P':
+          // P mode: auto balance aperture and shutter, user sets ISO
+          iso = state.iso;
+          // P档自动调整光圈和快门，配合evComp实现曝光补偿
+          // 从中间光圈开始计算
+          let pApertureIdx = Math.floor(APERTURES.length / 2);
+          let pShutter = 1;
+          let found = false;
+
+          // 迭代找到合适的参数组合
+          for (let i = 0; i < APERTURES.length; i++) {
+            const testAperture = APERTURES[pApertureIdx];
+            const testApertureEV = 2 * Math.log2(testAperture);
+            const testShutterEV = targetEV - testApertureEV - (-Math.log2(iso / 100));
+            const testShutterSeconds = Math.pow(2, -testShutterEV);
+
+            const closestShutter = findClosestShutter(testShutterSeconds);
+            const closestShutterSec = closestShutter > 0 ? closestShutter : 1 / (-closestShutter);
+
+            // 计算实际EV与目标EV的偏差
+            const actualEV = 2 * Math.log2(testAperture) + Math.log2(1 / closestShutterSec) + (-Math.log2(iso / 100));
+            const evDiff = Math.abs(actualEV - targetEV);
+
+            if (evDiff <= 0.5) {
+              aperture = testAperture;
+              shutter = closestShutter;
+              found = true;
+              break;
+            }
+          }
+
+          if (!found) {
+            // 如果没找到完美匹配，选择偏差最小的
+            let minDiff = Infinity;
+            for (let i = 0; i < APERTURES.length; i++) {
+              const testAperture = APERTURES[i];
+              const testShutterSeconds = Math.pow(2, -(targetEV - 2 * Math.log2(testAperture) - (-Math.log2(iso / 100))));
+              const closestShutter = findClosestShutter(testShutterSeconds);
+              const closestShutterSec = closestShutter > 0 ? closestShutter : 1 / (-closestShutter);
+              const actualEV = 2 * Math.log2(testAperture) + Math.log2(1 / closestShutterSec) + (-Math.log2(iso / 100));
+              const evDiff = Math.abs(actualEV - targetEV);
+              if (evDiff < minDiff) {
+                minDiff = evDiff;
+                aperture = testAperture;
+                shutter = closestShutter;
+              }
+            }
+          }
+
+          autoCalc = { aperture: true, shutter: true };
+          break;
+
+        case 'Av':
+          // Av mode: user sets aperture, system calculates shutter
+          // 参照P档：targetEV = sceneEV - evComp，曝光补偿控制最终曝光
+          aperture = state.aperture || SCENES[state.scene].base.aperture;
+          iso = state.iso;
+          const avApertureEV = 2 * Math.log2(aperture);
+          const avIsoEV = -Math.log2(iso / 100);
+          // targetEV已包含evComp，+evComp = 过曝
+          const requiredShutterEV = targetEV - avApertureEV - avIsoEV;
+          // 反推快门秒数
+          const avShutterSeconds = Math.pow(2, -requiredShutterEV);
+          shutter = findClosestShutter(avShutterSeconds);
+
+          // Validate shutter range
+          if (shutter > 30 || shutter < -8000) {
+            return { error: '曝光无法平衡，请调整光圈或ISO' };
+          }
+
+          autoCalc = { aperture: false, shutter: true };
+          break;
+
+        case 'Tv':
+          // Tv mode: user sets shutter, system calculates aperture
+          // 参照P档：targetEV = sceneEV - evComp，曝光补偿控制最终曝光
+          shutter = state.shutter || SCENES[state.scene].base.shutter;
+          iso = state.iso;
+          // 计算当前快门的EV
+          const tvShutterSeconds = shutter > 0 ? shutter : 1 / (-shutter);
+          const tvShutterEV = Math.log2(1 / tvShutterSeconds);
+          const tvIsoEV = -Math.log2(iso / 100);
+          // targetEV已包含evComp，+evComp = 过曝
+          const requiredApertureEV = targetEV - tvShutterEV - tvIsoEV;
+          // 反推光圈值
+          aperture = Math.pow(2, requiredApertureEV / 2);
+
+          // Validate aperture range
+          if (aperture < 0.95) {
+            return { error: '曝光无法平衡，需要的光圈小于f/0.95，请降低快门速度或提高ISO' };
+          }
+          if (aperture > 32) {
+            return { error: '曝光无法平衡，需要的光圈大于f/32，请提高快门速度或降低ISO' };
+          }
+
+          aperture = findClosestStandard(aperture, APERTURES);
+          autoCalc = { aperture: true, shutter: false };
+          break;
+
+        case 'M':
+          // M mode: all manual
+          break;
+      }
+
+      return {
+        aperture,
+        shutter,
+        iso,
+        autoCalc
+      };
+    }
+
+    // ========== Preview Generation ==========
+    function generatePreview(aperture, shutter, iso, scene, evDiff) {
+      const descriptions = [];
+
+      // Brightness
+      // evDiff = ev - sceneEV
+      // evDiff > 0: 欠曝（EV太高，照片太暗）
+      // evDiff < 0: 过曝（EV太低，照片太亮）
+      let brightness, brightnessDesc;
+      if (Math.abs(evDiff) <= 0.5) {
+        brightness = 'accurate';
+        brightnessDesc = '整体亮度恰到好处，灰度层次丰富，细节完整保留';
+      } else if (evDiff > 0) {
+        brightness = 'under';
+        if (evDiff > 5) {
+          brightnessDesc = '画面严重欠曝，几乎全黑，仅有微弱的光影轮廓可见';
+        } else if (evDiff > 2) {
+          brightnessDesc = '明显欠曝，暗部细节大量丢失，画面呈现压抑的暗调';
+        } else {
+          brightnessDesc = '轻微欠曝，暗部略暗但仍保留细节，整体氛围偏深沉';
+        }
+      } else {
+        brightness = 'over';
+        if (evDiff < -5) {
+          brightnessDesc = '画面严重过曝，高光区域完全泛白失去层次，整体呈现刺眼的白茫茫一片';
+        } else if (evDiff < -2) {
+          brightnessDesc = '明显过曝，高光溢出，暗部也被提亮，失去了画面的对比度和立体感';
+        } else {
+          brightnessDesc = '轻微过曝，高光区域略微发白但尚可接受，画面整体偏亮';
+        }
+      }
+
+      descriptions.push(brightnessDesc);
+
+      // Depth of Field
+      let dofDesc;
+      if (aperture <= 1.4) {
+        dofDesc = '极浅景深，主体如钻石般从背景中剥离，焦外散景如奶油般化开';
+      } else if (aperture <= 2.8) {
+        dofDesc = '浅景深，背景轻柔虚化，主体突出，有明显的焦平面感';
+      } else if (aperture <= 5.6) {
+        dofDesc = '适中景深，主体与背景关系平衡，前后细节均有交代';
+      } else if (aperture <= 11) {
+        dofDesc = '较大景深，前景到背景都有不错的清晰度，画面层次丰富';
+      } else {
+        dofDesc = '全景深，从近到远都清晰锐利，但开始出现轻微衍射损失';
+      }
+      descriptions.push(dofDesc);
+
+      // Motion
+      let motionDesc;
+      if (shutter >= 1000) {
+        motionDesc = '高速快门冻结了一切动态瞬间，连水花飞溅都清晰定格';
+      } else if (shutter >= 250) {
+        motionDesc = '能凝固日常动作，人物移动呈现清晰轮廓';
+      } else if (shutter >= 60) {
+        motionDesc = '轻微动态模糊，能感知到动作但不至于拖影';
+      } else if (shutter >= 4) {
+        motionDesc = '慢速快门，流动的水变成丝绸般的质感，动静对比强烈';
+      } else {
+        motionDesc = '极慢速快门，光线轨迹被完整记录，点光源划出绚丽的线条';
+      }
+      descriptions.push(motionDesc);
+
+      // Noise
+      let noiseDesc;
+      if (iso <= 100) {
+        noiseDesc = 'ISO 100纯净如水晶，灰阶平滑如丝，没有任何噪点污染';
+      } else if (iso <= 400) {
+        noiseDesc = 'ISO 400几乎纯净，细腻的质感完美呈现';
+      } else if (iso <= 1600) {
+        noiseDesc = 'ISO 1600有轻微颗粒感，但细节仍然扎实可用';
+      } else if (iso <= 6400) {
+        noiseDesc = 'ISO 6400出现明显噪点，色噪开始影响色彩纯净度';
+      } else {
+        noiseDesc = 'ISO 12800+噪点严重，细节损失明显，但弱光下别无选择';
+      }
+      descriptions.push(noiseDesc);
+
+      return {
+        brightness,
+        description: descriptions.join('。') + '。'
+      };
+    }
+
+    // ========== Image URLs for scenes ==========
+    const SCENE_IMAGES = {
+      A: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=600&q=80',  // 晴天户外人像
+      B: 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=600&q=80',  // 室内弱光静物
+      C: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&q=80',  // 运动抓拍
+      D: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=600&q=80'  // 夜景风光
+    };
+
+    // ========== Feedback Generation ==========
+    function generateFeedback(aperture, shutter, iso, scene, evDiff, mode) {
+      const sceneData = SCENES[scene];
+      const base = sceneData.base;
+      const parts = [];
+
+      // Analyze aperture
+      if (aperture <= 2.8) {
+        parts.push('大光圈' + aperture + '带来梦幻般的背景虚化');
+      } else if (aperture <= 8) {
+        parts.push('中等光圈' + aperture + '平衡了景深与画质');
+      } else {
+        parts.push('小光圈' + aperture + '确保从近到远的清晰度');
+      }
+
+      // Analyze shutter (shutter: 负数=分数快门, 正数=秒数)
+      const shutterLabel = shutter > 0 ? shutter + 's' : '1/' + (-shutter);
+      if (shutter <= -500) {
+        parts.push('高速快门' + shutterLabel + '凝固精彩瞬间');
+      } else if (shutter <= -60) {
+        parts.push('标准快门' + shutterLabel + '适合手持拍摄');
+      } else {
+        parts.push('慢速快门' + shutterLabel + '需要稳定支撑');
+      }
+
+      // Analyze ISO
+      if (iso <= 200) {
+        parts.push('低感光度ISO ' + iso + '确保最佳画质');
+      } else if (iso <= 800) {
+        parts.push('中等ISO ' + iso + '在画质与弱光间取得平衡');
+      } else {
+        parts.push('高感光度ISO ' + iso + '为弱光做出妥协');
+      }
+
+      // Exposure assessment
+      // evDiff = ev - sceneEV
+      // evDiff > 0: 欠曝（EV太高，照片太暗）
+      // evDiff < 0: 过曝（EV太低，照片太亮）
+      let exposureResult;
+      if (Math.abs(evDiff) <= 0.5) {
+        exposureResult = {
+          class: 'accurate',
+          text: '曝光准确',
+          detail: '当前参数组合达到了场景所需的正确曝光值'
+        };
+      } else if (evDiff > 0) {
+        exposureResult = {
+          class: 'under',
+          text: '欠曝 ' + Math.abs(evDiff).toFixed(1) + ' EV',
+          detail: evDiff > 5 ? '画面严重欠曝，暗部细节无法辨认' : '画面偏暗，需要后期提亮'
+        };
+      } else {
+        exposureResult = {
+          class: 'over',
+          text: '过曝 ' + Math.abs(evDiff).toFixed(1) + ' EV',
+          detail: evDiff < -5 ? '画面严重过曝，高光细节完全丢失' : '画面偏亮，高光区域略微溢出'
+        };
+      }
+
+      // Creative suggestions
+      let creative = '';
+      if (evDiff < -2) {
+        creative = '你创造了高调过曝效果，适合表现纯净、梦幻的氛围，如婚礼摄影或雪景人像';
+      } else if (evDiff > 2) {
+        creative = '你选择了低调欠曝手法，营造神秘、深沉的情绪，适合戏剧性人像或剪影创作';
+      } else if (aperture <= 1.4 && Math.abs(evDiff) <= 0.5) {
+        creative = '极浅景深搭配准确曝光，是专业人像的经典配置';
+      } else if (shutter > 1 && Math.abs(evDiff) <= 0.5) {
+        creative = '长曝光作品，记录时间流逝的光影轨迹，三脚架是必须的';
+      }
+
+      return {
+        parts,
+        exposure: exposureResult,
+        creative,
+        base: base
+      };
+    }
+
+    // ========== UI Update Functions ==========
+    function updateUI() {
+      // Update mode buttons
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === state.mode);
+      });
+
+      // Update scene buttons
+      document.querySelectorAll('.scene-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.scene === state.scene);
+      });
+
+      // Update scene badge
+      const sceneData = SCENES[state.scene];
+      document.getElementById('sceneBadge').textContent =
+        `${state.scene} - ${sceneData.name}`;
+
+      // Update base params display
+      const base = sceneData.base;
+      const baseShutterLabel = base.shutter > 0 ? base.shutter + 's' : '1/' + (-base.shutter);
+      document.getElementById('baseParams').textContent =
+        `ISO ${base.iso} | ${baseShutterLabel} | f/${base.aperture}`;
+
+      // Update parameter controls based on mode
+      const apertureGroup = document.getElementById('apertureGroup');
+      const shutterGroup = document.getElementById('shutterGroup');
+      const compGroup = document.getElementById('compGroup');
+
+      apertureGroup.classList.remove('disabled');
+      shutterGroup.classList.remove('disabled');
+
+      switch (state.mode) {
+        case 'P':
+        case 'Av':
+        case 'Tv':
+          compGroup.classList.remove('hidden');
+          break;
+        case 'M':
+          compGroup.classList.add('hidden');
+          break;
+      }
+
+      // Calculate and update display
+      const result = calculateAutoParams(state.mode);
+
+      if (result.error) {
+        state.error = result.error;
+        showError(result.error);
+        return;
+      }
+
+      state.error = null;
+      hideError();
+
+      // Update parameter displays
+      document.getElementById('apertureValue').textContent = result.aperture;
+      // 显示快门标签
+      const shutterIdx = getIndex(result.shutter, SHUTTERS);
+      document.getElementById('shutterValue').textContent = SHUTTER_LABELS[shutterIdx] || result.shutter;
+      document.getElementById('isoValue').textContent = result.iso;
+      document.getElementById('compValue').textContent =
+        state.evComp >= 0 ? '+' + state.evComp : state.evComp;
+
+      // Calculate EV
+      const ev = calculateEV(result.aperture, result.shutter, result.iso);
+      const sceneEV = getSceneEV(state.scene);
+      const evDiff = ev - sceneEV;
+
+      // Update indicator (show evDiff: positive = underexposed, negative = overexposed)
+      updateIndicator(ev, sceneEV);
+
+      // Update preview
+      updatePreview(result.aperture, result.shutter, result.iso, ev, sceneEV);
+
+      // Update result section
+      updateResult(result.aperture, result.shutter, result.iso, evDiff);
+    }
+
+    function updateIndicator(ev, sceneEV) {
+      const marker = document.getElementById('indicatorMarker');
+      // evDiff = ev - sceneEV
+      // evDiff > 0 → 欠曝 → 偏左
+      // evDiff < 0 → 过曝 → 偏右
+      // evDiff = 0 → 准确 → 中心
+      const evDiff = ev - sceneEV;
+      // 映射：evDiff范围-6到+6映射到5%-95%
+      const maxDiff = 6;
+      const position = 50 - (evDiff / maxDiff) * 45;
+      marker.style.left = Math.max(5, Math.min(95, position)) + '%';
+
+      if (Math.abs(evDiff) <= 0.5) {
+        marker.classList.add('center');
+      } else {
+        marker.classList.remove('center');
+      }
+    }
+
+    function updatePreview(aperture, shutter, iso, ev, sceneEV) {
+      const img = document.getElementById('previewImage');
+      const canvas = document.getElementById('noiseCanvas');
+      const ctx = canvas.getContext('2d');
+
+      // Update scene image
+      img.src = SCENE_IMAGES[state.scene] || SCENE_IMAGES.A;
+
+      // Adjust brightness based on EV difference
+      const evDiff = ev - sceneEV;
+      const brightness = Math.pow(2, -evDiff);
+      const finalBrightness = Math.max(0.05, Math.min(8, brightness));
+      img.style.filter = `brightness(${finalBrightness})`;
+
+      // Noise based on ISO (ISO 100 = 0 noise, higher ISO = more noise)
+      const noiseLevels = { 100: 0, 200: 0.06, 400: 0.12, 800: 0.2, 1600: 0.26, 3200: 0.32, 6400: 0.35, 12800: 0.36 };
+      const noiseAmount = noiseLevels[iso] || 0;
+
+      // Draw noise on canvas
+      if (noiseAmount > 0) {
+        canvas.width = 200;
+        canvas.height = 200;
+        const imageData = ctx.createImageData(canvas.width, canvas.height);
+        const data = imageData.data;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const noise = Math.random() * 255;
+          data[i] = noise;     // R
+          data[i + 1] = noise; // G
+          data[i + 2] = noise; // B
+          data[i + 3] = noiseAmount * 255; // A (opacity)
+        }
+
+        ctx.putImageData(imageData, 0, 0);
+        canvas.style.opacity = 1;
+      } else {
+        canvas.style.opacity = 0;
+      }
+
+      const overlay = document.getElementById('previewOverlay');
+      overlay.classList.remove('over', 'under');
+      if (evDiff > 0.5) {
+        overlay.classList.add('over');
+      } else if (evDiff < -0.5) {
+        overlay.classList.add('under');
+      }
+
+      // Update histogram
+      updateHistogram(evDiff);
+    }
+
+    // Generate histogram data based on exposure and scene
+    function generateHistogramData(evDiff) {
+      const data = [];
+      const scene = state.scene;
+      const iso = state.iso;
+
+      // 256个桶对应0-255像素值
+      for (let i = 0; i < 256; i++) {
+        data[i] = 0;
+      }
+
+      // 根据场景定义直方图特征
+      const sceneProfiles = {
+        // A - 晴天户外人像：亮调为主，高光峰值，天空和皮肤
+        A: {
+          baseCenter: 160,    // 基准中心偏亮
+          stdDev: 55,        // 中等分布宽度
+          highlightWeight: 1.5, // 高光权重
+          shadowWeight: 0.3   // 阴影权重
+        },
+        // B - 室内弱光静物：暗调为主，中间调偏暗
+        B: {
+          baseCenter: 80,    // 基准中心偏暗
+          stdDev: 50,        // 中等分布
+          highlightWeight: 0.5,
+          shadowWeight: 1.2
+        },
+        // C - 运动抓拍：中间调为主，分布均匀
+        C: {
+          baseCenter: 128,   // 中心居中
+          stdDev: 45,        // 较窄分布
+          highlightWeight: 0.8,
+          shadowWeight: 0.8
+        },
+        // D - 夜景风光：暗调为主，深色区域多，可能有灯光高光
+        D: {
+          baseCenter: 50,    // 基准中心很暗
+          stdDev: 60,        // 宽分布
+          highlightWeight: 2.0, // 灯光高光
+          shadowWeight: 2.0    // 夜空阴影
+        }
+      };
+
+      const profile = sceneProfiles[scene] || sceneProfiles.C;
+
+      // 计算实际中心：基准中心 + evDiff偏移
+      const center = profile.baseCenter + (evDiff * 25);
+      const stdDev = profile.stdDev + (iso > 800 ? 12 : 0);
+
+      // 生成主分布（高斯曲线）
+      for (let i = 0; i < 256; i++) {
+        const gaussian = Math.exp(-Math.pow(i - center, 2) / (2 * stdDev * stdDev));
+        const noise = Math.random() * 0.03 * gaussian;
+        data[i] = gaussian * 100 + noise * 100;
+      }
+
+      // 添加场景特征分布
+      // 高光区域（180-255）
+      const highlightPeak = Math.min(255, Math.max(180, center + stdDev * 0.8));
+      for (let i = 180; i < 256; i++) {
+        const dist = Math.abs(i - highlightPeak);
+        const contribution = Math.exp(-dist * dist / 200) * profile.highlightWeight * 50;
+        data[i] += contribution;
+      }
+
+      // 阴影区域（0-80）
+      const shadowPeak = Math.max(0, Math.min(80, center - stdDev * 0.8));
+      for (let i = 0; i < 80; i++) {
+        const dist = Math.abs(i - shadowPeak);
+        const contribution = Math.exp(-dist * dist / 150) * profile.shadowWeight * 40;
+        data[i] += contribution;
+      }
+
+      // 添加噪点（根据ISO）
+      if (iso >= 1600) {
+        const noiseLevel = (iso / 1600) * 5;
+        for (let i = 0; i < 256; i++) {
+          data[i] += Math.random() * noiseLevel;
+        }
+      }
+
+      return data;
+    }
+
+    function updateHistogram(evDiff) {
+      const canvas = document.getElementById('histogramCanvas');
+      const ctx = canvas.getContext('2d');
+
+      // 设置Canvas尺寸
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.scale(dpr, dpr);
+
+      const width = rect.width;
+      const height = rect.height;
+
+      // 生成直方图数据
+      const data = generateHistogramData(evDiff);
+
+      // 找出最大值用于Y轴归一化
+      const maxVal = Math.max(...data);
+      const yMax = maxVal * 1.1; // 110%留顶部空间
+
+      // 计算溢出量
+      const totalPixels = data.reduce((a, b) => a + b, 0);
+      let shadowClip = 0;
+      let highlightClip = 0;
+
+      for (let i = 0; i < 16; i++) shadowClip += data[i];
+      for (let i = 241; i < 256; i++) highlightClip += data[i];
+
+      const shadowPercent = totalPixels > 0 ? (shadowClip / totalPixels) * 100 : 0;
+      const highlightPercent = totalPixels > 0 ? (highlightClip / totalPixels) * 100 : 0;
+
+      // 清空画布
+      ctx.clearRect(0, 0, width, height);
+
+      // 每个柱状条的宽度
+      const barWidth = width / 256;
+
+      // 绘制256个柱状条
+      for (let i = 0; i < 256; i++) {
+        const barHeight = (data[i] / yMax) * height;
+        const x = i * barWidth;
+
+        // 确定颜色
+        let color;
+        if (i < 16 && evDiff > 0.5) {
+          color = '#2196f3'; // 欠曝蓝色
+        } else if (i > 240 && evDiff < -0.5) {
+          color = '#f44336'; // 过曝红色
+        } else {
+          color = '#ffffff'; // 中间调白色
+        }
+
+        // 绘制柱状条
+        ctx.fillStyle = color;
+        ctx.fillRect(x, height - barHeight, barWidth - 0.5, barHeight);
+      }
+
+      // 绘制曝光警告标记（Lightroom风格）
+      const markerHeight = 6;
+      const markerY = 4;
+
+      // 阴影警告（左上角三角标记）
+      if (shadowPercent > 0.5) {
+        ctx.fillStyle = '#2196f3';
+        ctx.beginPath();
+        ctx.moveTo(4, markerY);
+        ctx.lineTo(4 + 8, markerY);
+        ctx.lineTo(4, markerY + markerHeight);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // 高光警告（右上角三角标记）
+      if (highlightPercent > 0.5) {
+        ctx.fillStyle = '#f44336';
+        ctx.beginPath();
+        ctx.moveTo(width - 4, markerY);
+        ctx.lineTo(width - 4 - 8, markerY);
+        ctx.lineTo(width - 4, markerY + markerHeight);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    function updateResult(aperture, shutter, iso, evDiff) {
+      const section = document.getElementById('resultSection');
+
+      // Update header
+      const modeNames = { P: 'P 程序自动', Av: 'Av 光圈优先', Tv: 'Tv 快门优先', M: 'M 手动模式' };
+      document.getElementById('resultMode').textContent = modeNames[state.mode] + ' | ' + SCENES[state.scene].name;
+      document.getElementById('resultAperture').textContent = 'f/' + aperture;
+      // 快门显示：正数=秒数，负数=分数快门分母
+      document.getElementById('resultShutter').textContent = shutter > 0 ? shutter + 's' : '1/' + (-shutter) + 's';
+      document.getElementById('resultISO').textContent = 'ISO ' + iso;
+
+      const evEl = document.getElementById('resultEV');
+      if (Math.abs(evDiff) <= 0.5) {
+        evEl.textContent = '曝光准确';
+        evEl.className = 'result-ev accurate';
+      } else if (evDiff > 0) {
+        // evDiff > 0: 当前EV比场景高 → 欠曝（照片太暗）
+        evEl.textContent = '欠曝 ' + Math.abs(evDiff).toFixed(1) + ' EV';
+        evEl.className = 'result-ev under';
+      } else {
+        // evDiff < 0: 当前EV比场景低 → 过曝（照片太亮）
+        evEl.textContent = '过曝 ' + Math.abs(evDiff).toFixed(1) + ' EV';
+        evEl.className = 'result-ev over';
+      }
+
+      // Update preview text
+      const preview = generatePreview(aperture, shutter, iso, state.scene, evDiff);
+      document.getElementById('previewText').textContent = preview.description;
+
+      // Update feedback
+      const feedback = generateFeedback(aperture, shutter, iso, state.scene, evDiff, state.mode);
+      const feedbackParts = feedback.parts.join('。') + '。';
+      const feedbackHTML = `<span class="highlight">${feedback.exposure.text}</span>：${feedback.exposure.detail}。<br><br>${feedbackParts}` +
+        (feedback.creative ? `<br><br><span class="warning">${feedback.creative}</span>` : '');
+
+      document.getElementById('feedbackText').innerHTML = feedbackHTML;
+
+      // Suggestion box
+      const suggestionBox = document.getElementById('suggestionBox');
+      if (Math.abs(evDiff) > 0.5 && state.mode === 'M') {
+        suggestionBox.style.display = 'block';
+        const suggestions = [];
+
+        // How to fix
+        if (evDiff > 0) {
+          suggestions.push('缩小光圈（增大f值）可减少进光量');
+          suggestions.push('加快快门速度可缩短曝光时间');
+          suggestions.push('降低ISO可减少传感器灵敏度');
+        } else {
+          suggestions.push('开大光圈（减小f值）可增加进光量');
+          suggestions.push('放慢快门速度可延长曝光时间');
+          suggestions.push('提高ISO可增加传感器灵敏度');
+        }
+
+        document.getElementById('suggestionText').textContent = suggestions.join('；') + '。';
+      } else {
+        suggestionBox.style.display = 'none';
+      }
+
+      section.classList.add('visible');
+    }
+
+    function showError(message) {
+      const el = document.getElementById('errorMessage');
+      el.textContent = message;
+      el.classList.add('visible');
+    }
+
+    function hideError() {
+      document.getElementById('errorMessage').classList.remove('visible');
+    }
+
+    // ========== Event Handlers ==========
+    function setupEventListeners() {
+      // Mode selection
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const newMode = btn.dataset.mode;
+          // Av档和Tv档：重置参数使照片正确曝光
+          if (newMode === 'Av' || newMode === 'Tv') {
+            const sceneBase = SCENES[state.scene].base;
+            state.aperture = sceneBase.aperture;
+            state.shutter = sceneBase.shutter;
+            state.iso = sceneBase.iso;
+            state.evComp = 0; // 重置曝光补偿
+          }
+          state.mode = newMode;
+          updateUI();
+        });
+      });
+
+      // Scene selection
+      document.querySelectorAll('.scene-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const newScene = btn.dataset.scene;
+          // Av档和Tv档：切换场景时重置参数
+          if (state.mode === 'Av' || state.mode === 'Tv') {
+            const sceneBase = SCENES[newScene].base;
+            state.aperture = sceneBase.aperture;
+            state.shutter = sceneBase.shutter;
+            state.iso = sceneBase.iso;
+            state.evComp = 0;
+          }
+          state.scene = newScene;
+          updateUI();
+        });
+      });
+
+      // Parameter dial buttons
+      document.querySelectorAll('.dial-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const param = btn.dataset.param;
+          const dir = btn.dataset.dir;
+          const delta = dir === '+' ? 1 : -1;
+
+          switch (param) {
+            case 'aperture':
+              if (state.mode === 'M' || state.mode === 'Av') {
+                const idx = getIndex(state.aperture, APERTURES);
+                // +号f值变小（光圈开大，进光更多），-号f值变大（光圈缩小，进光更少）
+                const newIdx = Math.max(0, Math.min(APERTURES.length - 1, idx - delta));
+                state.aperture = APERTURES[newIdx];
+              }
+              break;
+            case 'shutter':
+              if (state.mode === 'M' || state.mode === 'Tv') {
+                const idx = getIndex(state.shutter, SHUTTERS);
+                // +号分母变小（时间变长，快门变慢），-号分母变大（时间变短，快门变快）
+                const newIdx = Math.max(0, Math.min(SHUTTERS.length - 1, idx + delta));
+                state.shutter = SHUTTERS[newIdx];
+              }
+              break;
+            case 'iso':
+              const isoIdx = getIndex(state.iso, ISOS);
+              const newIsoIdx = Math.max(0, Math.min(ISOS.length - 1, isoIdx + delta));
+              state.iso = ISOS[newIsoIdx];
+              break;
+          }
+
+          updateUI();
+        });
+      });
+
+      // EV compensation
+      document.getElementById('compMinus').addEventListener('click', () => {
+        if (state.evComp > -3) {
+          state.evComp--;
+          updateUI();
+        }
+      });
+
+      document.getElementById('compPlus').addEventListener('click', () => {
+        if (state.evComp < 3) {
+          state.evComp++;
+          updateUI();
+        }
+      });
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        switch (e.key.toUpperCase()) {
+          case 'P':
+            state.mode = 'P';
+            break;
+          case 'A':
+            state.mode = 'Av';
+            break;
+          case 'T':
+            state.mode = 'Tv';
+            break;
+          case 'M':
+            state.mode = 'M';
+            break;
+          case '1': case '2': case '3': case '4':
+            state.scene = e.key;
+            break;
+          case 'ArrowUp':
+            if (state.mode === 'M' || state.mode === 'Av') {
+              const idx = getIndex(state.aperture, APERTURES);
+              if (idx > 0) state.aperture = APERTURES[idx - 1];
+            }
+            break;
+          case 'ArrowDown':
+            if (state.mode === 'M' || state.mode === 'Av') {
+              const idx = getIndex(state.aperture, APERTURES);
+              if (idx < APERTURES.length - 1) state.aperture = APERTURES[idx + 1];
+            }
+            break;
+          case 'ArrowLeft':
+            if (state.mode === 'M' || state.mode === 'Tv') {
+              const idx = getIndex(state.shutter, SHUTTERS);
+              if (idx > 0) state.shutter = SHUTTERS[idx - 1];
+            }
+            break;
+          case 'ArrowRight':
+            if (state.mode === 'M' || state.mode === 'Tv') {
+              const idx = getIndex(state.shutter, SHUTTERS);
+              if (idx < SHUTTERS.length - 1) state.shutter = SHUTTERS[idx + 1];
+            }
+            break;
+        }
+        updateUI();
+      });
+    }
+
+    // ========== Initialize ==========
+    function init() {
+      setupEventListeners();
+      updateUI();
+      // 初始化直方图
+      const ev = calculateEV(state.aperture, state.shutter, state.iso);
+      const sceneEV = getSceneEV(state.scene);
+      const evDiff = ev - sceneEV;
+      updateHistogram(evDiff);
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
