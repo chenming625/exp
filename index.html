@@ -163,7 +163,7 @@
       }
 
       .scene-grid {
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(5, 1fr);
         gap: 6px;
       }
 
@@ -938,6 +938,10 @@
           <h4>D - 夜景风光</h4>
           <p>极暗光环境，挑战高感光度。基准：ISO 3200, 10s, f/2.8</p>
         </div>
+        <div class="scene-intro-item">
+          <h4>E - 晴天户外风光</h4>
+          <p>拍摄自然风光，小光圈获得大景深。基准：ISO 100, 1/125s, f/8</p>
+        </div>
       </div>
       <div class="example-format">输入格式：模式 + 空格 + 场景（如 Av A / M B）</div>
     </section>
@@ -1037,6 +1041,10 @@
             <button class="scene-btn" data-scene="D">
               <span class="scene-icon">🌃</span>
               <span class="scene-letter">D</span>
+            </button>
+            <button class="scene-btn" data-scene="E">
+              <span class="scene-icon">🏔️</span>
+              <span class="scene-letter">E</span>
             </button>
           </div>
         </div>
@@ -1166,6 +1174,12 @@
         icon: '🌃',
         base: { iso: 3200, shutter: 15, aperture: 2.8 },  // 15s
         ev: 8 // 极暗夜景EV值
+      },
+      E: {
+        name: '晴天户外风光',
+        icon: '🏔️',
+        base: { iso: 100, shutter: -125, aperture: 8 },  // 1/125s, f/8
+        ev: 13 // 晴天风光EV值（小光圈大景深）
       }
     };
 
@@ -1509,10 +1523,11 @@
 
     // ========== Image URLs for scenes ==========
     const SCENE_IMAGES = {
-      A: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=600&q=80',  // 晴天户外人像
+      A: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&q=80',  // 晴天户外人像
       B: 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=600&q=80',  // 室内弱光静物
       C: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&q=80',  // 运动抓拍
-      D: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=600&q=80'  // 夜景风光
+      D: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=600&q=80',  // 夜景风光
+      E: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=600&q=80'  // 晴天户外风光
     };
 
     // ========== Feedback Generation ==========
@@ -1782,6 +1797,13 @@
           stdDev: 60,        // 宽分布
           highlightWeight: 2.0, // 灯光高光
           shadowWeight: 2.0    // 夜空阴影
+        },
+        // E - 晴天户外风光：均衡分布偏亮，小光圈大景深细节丰富
+        E: {
+          baseCenter: 145,    // 基准中心偏亮但比人像略暗（天空云层层次）
+          stdDev: 50,         // 中等宽度
+          highlightWeight: 1.2, // 天空高光
+          shadowWeight: 0.4    // 少量地面阴影
         }
       };
 
