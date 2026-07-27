@@ -779,7 +779,7 @@
     .histogram-canvas {
       display: block;
       width: 100%;
-      height: 100px;
+      height: 140px;
       background: rgba(0, 0, 0, 0.3);
       border-radius: 4px;
     }
@@ -956,7 +956,7 @@
         </div>
 
         <div class="preview-area">
-          <img class="preview-image" id="previewImage" src="" alt="预览" crossorigin="anonymous">
+          <img class="preview-image" id="previewImage" src="" alt="预览">
           <canvas id="noiseCanvas" style="position:absolute;top:0;left:0;width:100%;height:280px;border-radius:8px;pointer-events:none;z-index:2;"></canvas>
           <div class="preview-overlay" id="previewOverlay"></div>
         </div>
@@ -966,21 +966,14 @@
           <div class="histogram-label">直方图</div>
           <div class="histogram-wrapper">
             <canvas class="histogram-canvas" id="histogramCanvas"></canvas>
-            <div class="histogram-scale">
-              <span>0</span>
-              <span>64</span>
-              <span>128</span>
-              <span>192</span>
-              <span>255</span>
-            </div>
           </div>
         </div>
 
         <div class="exposure-indicator">
           <div class="indicator-label">
-            <span>过曝</span>
-            <span>曝光指示</span>
             <span>欠曝</span>
+            <span>曝光指示</span>
+            <span>过曝</span>
           </div>
           <div class="indicator-bar">
             <div class="indicator-marker center" id="indicatorMarker"></div>
@@ -1523,11 +1516,11 @@
 
     // ========== Image URLs for scenes ==========
     const SCENE_IMAGES = {
-      A: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&q=80',  // 晴天户外人像
-      B: 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?w=600&q=80',  // 室内弱光静物
-      C: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&q=80',  // 运动抓拍
-      D: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?w=600&q=80',  // 夜景风光
-      E: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=600&q=80'  // 晴天户外风光
+      A: 'images/scene_a.jpg',  // 晴天户外人像
+      B: 'images/scene_b.jpg',  // 室内弱光静物
+      C: 'images/scene_c.jpg',  // 运动抓拍 — 跑步运动员
+      D: 'images/scene_d.jpg',  // 夜景风光
+      E: 'images/scene_e.jpg'   // 晴天户外风光
     };
 
     // ========== Feedback Generation ==========
@@ -1711,14 +1704,35 @@
       const canvas = document.getElementById('noiseCanvas');
       const ctx = canvas.getContext('2d');
 
-      // Update scene image
-      img.src = SCENE_IMAGES[state.scene] || SCENE_IMAGES.A;
+      const evDiff = ev - sceneEV;
 
       // Adjust brightness based on EV difference
-      const evDiff = ev - sceneEV;
       const brightness = Math.pow(2, -evDiff);
       const finalBrightness = Math.max(0.05, Math.min(8, brightness));
-      img.style.filter = `brightness(${finalBrightness})`;
+
+      // 当场景切换时，重新加载图片
+      const newSrc = SCENE_IMAGES[state.scene] || SCENE_IMAGES.A;
+      const sceneChanged = (img.dataset.scene !== state.scene);
+
+      if (sceneChanged) {
+        img.dataset.scene = state.scene;
+        img.style.filter = `brightness(${finalBrightness})`;
+
+        // 必须先设置 onload 再设置 src，防止缓存图片同步加载导致 onload 不触发
+        img.onload = function() {
+          renderHistogram(evDiff);
+        };
+        img.onerror = function() {
+          renderHistogram(evDiff);
+        };
+        img.src = newSrc;
+      } else {
+        // 同一场景只更新亮度滤镜
+        img.style.filter = `brightness(${finalBrightness})`;
+
+        // 直接更新直方图
+        renderHistogram(evDiff);
+      }
 
       // Noise based on ISO (ISO 100 = 0 noise, higher ISO = more noise)
       const noiseLevels = { 100: 0, 200: 0.06, 400: 0.12, 800: 0.2, 1600: 0.26, 3200: 0.32, 6400: 0.35, 12800: 0.36 };
@@ -1752,184 +1766,213 @@
       } else if (evDiff < -0.5) {
         overlay.classList.add('under');
       }
-
-      // Update histogram
-      updateHistogram(evDiff);
     }
 
-    // Generate histogram data based on exposure and scene
-    function generateHistogramData(evDiff) {
-      const data = [];
-      const scene = state.scene;
-      const iso = state.iso;
+    // ========== 直方图 ==========
 
-      // 256个桶对应0-255像素值
-      for (let i = 0; i < 256; i++) {
-        data[i] = 0;
-      }
-
-      // 根据场景定义直方图特征
-      const sceneProfiles = {
-        // A - 晴天户外人像：亮调为主，高光峰值，天空和皮肤
-        A: {
-          baseCenter: 160,    // 基准中心偏亮
-          stdDev: 55,        // 中等分布宽度
-          highlightWeight: 1.5, // 高光权重
-          shadowWeight: 0.3   // 阴影权重
-        },
-        // B - 室内弱光静物：暗调为主，中间调偏暗
-        B: {
-          baseCenter: 80,    // 基准中心偏暗
-          stdDev: 50,        // 中等分布
-          highlightWeight: 0.5,
-          shadowWeight: 1.2
-        },
-        // C - 运动抓拍：中间调为主，分布均匀
-        C: {
-          baseCenter: 128,   // 中心居中
-          stdDev: 45,        // 较窄分布
-          highlightWeight: 0.8,
-          shadowWeight: 0.8
-        },
-        // D - 夜景风光：暗调为主，深色区域多，可能有灯光高光
-        D: {
-          baseCenter: 50,    // 基准中心很暗
-          stdDev: 60,        // 宽分布
-          highlightWeight: 2.0, // 灯光高光
-          shadowWeight: 2.0    // 夜空阴影
-        },
-        // E - 晴天户外风光：均衡分布偏亮，小光圈大景深细节丰富
-        E: {
-          baseCenter: 145,    // 基准中心偏亮但比人像略暗（天空云层层次）
-          stdDev: 50,         // 中等宽度
-          highlightWeight: 1.2, // 天空高光
-          shadowWeight: 0.4    // 少量地面阴影
-        }
-      };
-
-      const profile = sceneProfiles[scene] || sceneProfiles.C;
-
-      // 计算实际中心：基准中心 + evDiff偏移
-      const center = profile.baseCenter + (evDiff * 25);
-      const stdDev = profile.stdDev + (iso > 800 ? 12 : 0);
-
-      // 生成主分布（高斯曲线）
-      for (let i = 0; i < 256; i++) {
-        const gaussian = Math.exp(-Math.pow(i - center, 2) / (2 * stdDev * stdDev));
-        const noise = Math.random() * 0.03 * gaussian;
-        data[i] = gaussian * 100 + noise * 100;
-      }
-
-      // 添加场景特征分布
-      // 高光区域（180-255）
-      const highlightPeak = Math.min(255, Math.max(180, center + stdDev * 0.8));
-      for (let i = 180; i < 256; i++) {
-        const dist = Math.abs(i - highlightPeak);
-        const contribution = Math.exp(-dist * dist / 200) * profile.highlightWeight * 50;
-        data[i] += contribution;
-      }
-
-      // 阴影区域（0-80）
-      const shadowPeak = Math.max(0, Math.min(80, center - stdDev * 0.8));
-      for (let i = 0; i < 80; i++) {
-        const dist = Math.abs(i - shadowPeak);
-        const contribution = Math.exp(-dist * dist / 150) * profile.shadowWeight * 40;
-        data[i] += contribution;
-      }
-
-      // 添加噪点（根据ISO）
-      if (iso >= 1600) {
-        const noiseLevel = (iso / 1600) * 5;
-        for (let i = 0; i < 256; i++) {
-          data[i] += Math.random() * noiseLevel;
-        }
-      }
-
-      return data;
+    // BT.709 感知亮度
+    function bt709Luma(r, g, b) {
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     }
 
-    function updateHistogram(evDiff) {
+    // 从图片像素计算 RGB 三通道 + 灰度直方图（含曝光调整）
+    function computeAllHistograms(evDiff) {
+      const img = document.getElementById('previewImage');
+      if (!img || !img.complete || img.naturalWidth === 0) return null;
+
+      const offCanvas = document.createElement('canvas');
+      const maxDim = 300;
+      const ratio = Math.min(1, maxDim / img.naturalWidth, maxDim / img.naturalHeight);
+      const w = Math.max(1, Math.round(img.naturalWidth * ratio));
+      const h = Math.max(1, Math.round(img.naturalHeight * ratio));
+      offCanvas.width = w;
+      offCanvas.height = h;
+
+      const octx = offCanvas.getContext('2d');
+      octx.drawImage(img, 0, 0, w, h);
+
+      let imageData;
+      try {
+        imageData = octx.getImageData(0, 0, w, h);
+      } catch (e) {
+        return null;
+      }
+
+      const pixels = imageData.data;
+      const grayHist = new Array(256).fill(0);
+
+      // 曝光乘数
+      const brightness = Math.pow(2, -evDiff);
+      const mult = Math.max(0.02, Math.min(50, brightness));
+
+      for (let i = 0; i < pixels.length; i += 4) {
+        let r = Math.round(pixels[i]     * mult);
+        let g = Math.round(pixels[i + 1] * mult);
+        let bl = Math.round(pixels[i + 2] * mult);
+        r = r < 0 ? 0 : r > 255 ? 255 : r;
+        g = g < 0 ? 0 : g > 255 ? 255 : g;
+        bl = bl < 0 ? 0 : bl > 255 ? 255 : bl;
+
+        const gray = Math.round(bt709Luma(r, g, bl));
+        grayHist[gray]++;
+      }
+
+      return grayHist;
+    }
+
+    // 对数压缩（让低值可见，高峰被压缩）
+    function logCompress(hist) {
+      const maxVal = Math.max(...hist, 1);
+      const logBase = Math.log(10);
+      const logData = new Array(256);
+      for (let i = 0; i < 256; i++) {
+        logData[i] = Math.log(1 + (hist[i] / maxVal) * 9) / logBase;
+      }
+      const logMax = Math.max(...logData, 0.001);
+      const peak = 0.88;
+      const result = new Array(256);
+      for (let i = 0; i < 256; i++) {
+        result[i] = Math.min(logData[i] / logMax, peak) / peak;
+      }
+      return result;
+    }
+
+    function renderHistogram(evDiff) {
       const canvas = document.getElementById('histogramCanvas');
+      if (!canvas) return;
       const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
-      // 设置Canvas尺寸
-      const rect = canvas.getBoundingClientRect();
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-      ctx.scale(dpr, dpr);
 
-      const width = rect.width;
-      const height = rect.height;
+      // 留出底部X轴和顶部图例空间
+      const padLeft = 44;
+      const padRight = 12;
+      const padTop = 24;
+      const padBottom = 28;
 
-      // 生成直方图数据
-      const data = generateHistogramData(evDiff);
+      // 确保有合理的尺寸（解决布局尚未完成时 getBoundingClientRect 返回 0 的问题）
+      const rect = canvas.getBoundingClientRect();
+      let cw = rect.width;
+      let ch = rect.height;
+      if (cw === 0 || ch === 0) {
+        // 回退：从 CSS 样式中读取尺寸，或使用父容器大小
+        const style = window.getComputedStyle(canvas);
+        const parent = canvas.parentElement;
+        const parentRect = parent ? parent.getBoundingClientRect() : { width: 300 };
+        cw = Math.max(1, parentRect.width - 20, parseInt(style.width) || 300);
+        ch = Math.max(1, parseInt(style.height) || 140);
+      }
 
-      // 找出最大值用于Y轴归一化
-      const maxVal = Math.max(...data);
-      const yMax = maxVal * 1.1; // 110%留顶部空间
+      canvas.width = cw * dpr;
+      canvas.height = ch * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // 计算溢出量
-      const totalPixels = data.reduce((a, b) => a + b, 0);
-      let shadowClip = 0;
-      let highlightClip = 0;
+      const W = cw;
+      const H = ch;
 
-      for (let i = 0; i < 16; i++) shadowClip += data[i];
-      for (let i = 241; i < 256; i++) highlightClip += data[i];
+      const plotW = W - padLeft - padRight;
+      const plotH = H - padTop - padBottom;
+      const barW = plotW / 256;
 
-      const shadowPercent = totalPixels > 0 ? (shadowClip / totalPixels) * 100 : 0;
-      const highlightPercent = totalPixels > 0 ? (highlightClip / totalPixels) * 100 : 0;
+      // 读取图片像素，计算所有直方图
+      const hists = computeAllHistograms(evDiff);
 
-      // 清空画布
-      ctx.clearRect(0, 0, width, height);
+      ctx.clearRect(0, 0, W, H);
 
-      // 每个柱状条的宽度
-      const barWidth = width / 256;
+      if (!hists) {
+        ctx.fillStyle = '#888';
+        ctx.font = '12px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText('加载图片中…', W / 2, H / 2);
+        return;
+      }
 
-      // 绘制256个柱状条
+      // ---- 对数压缩 ----
+      const grayBars = logCompress(hists);
+
+      // ---- 背景网格 ----
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 0.5;
+      for (let t = 0; t <= 1; t += 0.25) {
+        const y = padTop + plotH * (1 - t);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(W - padRight, y);
+        ctx.stroke();
+      }
+
+      // ---- 亮度直方图（白色填充柱状图） ----
       for (let i = 0; i < 256; i++) {
-        const barHeight = (data[i] / yMax) * height;
-        const x = i * barWidth;
-
-        // 确定颜色
-        let color;
-        if (i < 16 && evDiff > 0.5) {
-          color = '#2196f3'; // 欠曝蓝色
-        } else if (i > 240 && evDiff < -0.5) {
-          color = '#f44336'; // 过曝红色
-        } else {
-          color = '#ffffff'; // 中间调白色
-        }
-
-        // 绘制柱状条
-        ctx.fillStyle = color;
-        ctx.fillRect(x, height - barHeight, barWidth - 0.5, barHeight);
+        const bh = grayBars[i] * plotH;
+        if (bh <= 0) continue;
+        const x = padLeft + i * barW;
+        // 白色渐变：左侧暗→右侧亮
+        const alpha = 0.4 + (i / 255) * 0.45;
+        ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`;
+        ctx.fillRect(x, padTop + plotH - bh, barW, bh);
       }
 
-      // 绘制曝光警告标记（Lightroom风格）
-      const markerHeight = 6;
-      const markerY = 4;
+      // ---- 亮度曲线叠加 ----
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      let firstPoint = true;
+      for (let i = 0; i < 256; i++) {
+        const bh = grayBars[i] * plotH;
+        const x = padLeft + i * barW + barW / 2;
+        const y = padTop + plotH - bh;
+        if (firstPoint) { ctx.moveTo(x, y); firstPoint = false; }
+        else { ctx.lineTo(x, y); }
+      }
+      ctx.stroke();
 
-      // 阴影警告（左上角三角标记）
-      if (shadowPercent > 0.5) {
-        ctx.fillStyle = '#2196f3';
-        ctx.beginPath();
-        ctx.moveTo(4, markerY);
-        ctx.lineTo(4 + 8, markerY);
-        ctx.lineTo(4, markerY + markerHeight);
-        ctx.closePath();
-        ctx.fill();
+      // ---- 坐标轴 ----
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 1;
+      // Y 轴
+      ctx.beginPath();
+      ctx.moveTo(padLeft, padTop);
+      ctx.lineTo(padLeft, padTop + plotH);
+      ctx.stroke();
+      // X 轴
+      ctx.beginPath();
+      ctx.moveTo(padLeft, padTop + plotH);
+      ctx.lineTo(padLeft + plotW, padTop + plotH);
+      ctx.stroke();
+
+      // ---- Y 轴刻度 ----
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.font = '9px monospace';
+      ctx.textAlign = 'right';
+      for (let t = 0; t <= 1; t += 0.25) {
+        const y = padTop + plotH * (1 - t);
+        const pct = Math.round(t * 100);
+        ctx.fillText(pct + '%', padLeft - 6, y + 3);
       }
 
-      // 高光警告（右上角三角标记）
-      if (highlightPercent > 0.5) {
-        ctx.fillStyle = '#f44336';
-        ctx.beginPath();
-        ctx.moveTo(width - 4, markerY);
-        ctx.lineTo(width - 4 - 8, markerY);
-        ctx.lineTo(width - 4, markerY + markerHeight);
-        ctx.closePath();
-        ctx.fill();
+      // ---- X 轴刻度 (与 HTML 标签对齐) ----
+      ctx.textAlign = 'center';
+      const xTicks = [0, 64, 128, 192, 255];
+      for (const tick of xTicks) {
+        const x = padLeft + (tick / 255) * plotW;
+        ctx.fillText(tick, x, padTop + plotH + 14);
+      }
+
+      // ---- 图例 ----
+      const legendY = padTop - 14;
+      const legendItems = [
+        { color: '#fff', label: '亮度', stroke: false },
+      ];
+      let legendX = padLeft;
+      ctx.font = '10px system-ui';
+      ctx.textAlign = 'left';
+      for (const item of legendItems) {
+        ctx.fillStyle = item.color;
+        ctx.fillRect(legendX, legendY, 8, 8);
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.fillText(item.label, legendX + 12, legendY + 8);
+        legendX += ctx.measureText(item.label).width + 20;
       }
     }
 
@@ -2146,7 +2189,7 @@
       const ev = calculateEV(state.aperture, state.shutter, state.iso);
       const sceneEV = getSceneEV(state.scene);
       const evDiff = ev - sceneEV;
-      updateHistogram(evDiff);
+      renderHistogram(evDiff);
     }
 
     document.addEventListener('DOMContentLoaded', init);
