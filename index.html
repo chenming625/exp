@@ -628,6 +628,64 @@
       gap: 15px;
     }
 
+    /* Base + Result Row */
+    .base-result-row {
+      display: flex;
+      gap: 24px;
+      align-items: flex-start;
+    }
+
+    .base-params-col {
+      flex: 0 1 auto;
+      min-width: 160px;
+    }
+
+    .result-summary {
+      flex: 1;
+      padding-left: 24px;
+      border-left: 1px solid var(--border-color);
+    }
+
+    .result-summary-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .compact-mode {
+      font-family: 'Orbitron', monospace;
+      font-size: 0.85rem;
+      color: var(--btn-active);
+    }
+
+    .compact-params {
+      display: flex;
+      gap: 16px;
+      font-family: 'Orbitron', monospace;
+      font-size: 0.85rem;
+    }
+
+    .compact-params span {
+      color: var(--accent-green);
+    }
+
+    @media (max-width: 600px) {
+      .base-result-row {
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .result-summary {
+        padding-left: 0;
+        border-left: none;
+        padding-top: 12px;
+        border-top: 1px solid var(--border-color);
+      }
+    }
+
     /* Result Section */
     .result-section {
       margin-top: 30px;
@@ -644,34 +702,6 @@
     @keyframes fadeInUp {
       from { opacity: 0; transform: translateY(20px); }
       to { opacity: 1; transform: translateY(0); }
-    }
-
-    .result-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-bottom: 15px;
-      border-bottom: 1px solid var(--border-color);
-      margin-bottom: 20px;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .result-mode {
-      font-family: 'Orbitron', monospace;
-      font-size: 1.2rem;
-      color: var(--btn-active);
-    }
-
-    .result-params {
-      display: flex;
-      gap: 20px;
-      font-family: 'Orbitron', monospace;
-      font-size: 1.1rem;
-    }
-
-    .result-params span {
-      color: var(--accent-green);
     }
 
     .result-ev {
@@ -1091,11 +1121,27 @@
           <div class="error-message" id="errorMessage"></div>
         </div>
 
-        <!-- Quick Reference -->
+        <!-- Base + Result Row -->
         <div class="panel-section">
-          <div class="section-title">场景基准参数</div>
-          <div id="baseParams" style="font-family: 'Orbitron', monospace; font-size: 0.9rem; color: var(--text-secondary);">
-            ISO 800 | 1/60s | f/4
+          <div class="base-result-row">
+            <div class="base-params-col">
+              <div class="section-title">场景基准参数</div>
+              <div id="baseParams" style="font-family: 'Orbitron', monospace; font-size: 0.9rem; color: var(--text-secondary);">
+                ISO 800 | 1/60s | f/4
+              </div>
+            </div>
+            <div class="result-summary">
+              <div class="section-title">曝光结果反馈</div>
+              <div class="result-summary-top">
+                <span class="compact-mode" id="compactMode">M | A-晴天人像</span>
+                <div class="result-ev" id="compactEV">EV 0.0</div>
+              </div>
+              <div class="compact-params">
+                <span id="compactAperture">f/4.0</span>
+                <span id="compactShutter">1/60s</span>
+                <span id="compactISO">ISO 800</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -1103,16 +1149,6 @@
 
     <!-- Result Section -->
     <section class="result-section" id="resultSection">
-      <div class="result-header">
-        <div class="result-mode" id="resultMode">M 手动模式</div>
-        <div class="result-params">
-          <span id="resultAperture">f/4.0</span>
-          <span id="resultShutter">1/60s</span>
-          <span id="resultISO">ISO 800</span>
-        </div>
-        <div class="result-ev" id="resultEV">EV 0.0</div>
-      </div>
-
       <div class="result-content">
         <div class="preview-card">
           <div class="card-title">样张预览</div>
@@ -1979,26 +2015,30 @@
     function updateResult(aperture, shutter, iso, evDiff) {
       const section = document.getElementById('resultSection');
 
-      // Update header
+      // Update compact result (base params 右侧)
       const modeNames = { P: 'P 程序自动', Av: 'Av 光圈优先', Tv: 'Tv 快门优先', M: 'M 手动模式' };
-      document.getElementById('resultMode').textContent = modeNames[state.mode] + ' | ' + SCENES[state.scene].name;
-      document.getElementById('resultAperture').textContent = 'f/' + aperture;
-      // 快门显示：正数=秒数，负数=分数快门分母
-      document.getElementById('resultShutter').textContent = shutter > 0 ? shutter + 's' : '1/' + (-shutter) + 's';
-      document.getElementById('resultISO').textContent = 'ISO ' + iso;
+      const compactMode = document.getElementById('compactMode');
+      const compactAperture = document.getElementById('compactAperture');
+      const compactShutter = document.getElementById('compactShutter');
+      const compactISO = document.getElementById('compactISO');
+      const compactEV = document.getElementById('compactEV');
 
-      const evEl = document.getElementById('resultEV');
-      if (Math.abs(evDiff) <= 0.5) {
-        evEl.textContent = '曝光准确';
-        evEl.className = 'result-ev accurate';
-      } else if (evDiff > 0) {
-        // evDiff > 0: 当前EV比场景高 → 欠曝（照片太暗）
-        evEl.textContent = '欠曝 ' + Math.abs(evDiff).toFixed(1) + ' EV';
-        evEl.className = 'result-ev under';
-      } else {
-        // evDiff < 0: 当前EV比场景低 → 过曝（照片太亮）
-        evEl.textContent = '过曝 ' + Math.abs(evDiff).toFixed(1) + ' EV';
-        evEl.className = 'result-ev over';
+      if (compactMode) compactMode.textContent = modeNames[state.mode] + ' | ' + SCENES[state.scene].name;
+      if (compactAperture) compactAperture.textContent = 'f/' + aperture;
+      if (compactShutter) compactShutter.textContent = shutter > 0 ? shutter + 's' : '1/' + (-shutter) + 's';
+      if (compactISO) compactISO.textContent = 'ISO ' + iso;
+
+      if (compactEV) {
+        if (Math.abs(evDiff) <= 0.5) {
+          compactEV.textContent = '曝光准确';
+          compactEV.className = 'result-ev accurate';
+        } else if (evDiff > 0) {
+          compactEV.textContent = '欠曝 ' + Math.abs(evDiff).toFixed(1) + ' EV';
+          compactEV.className = 'result-ev under';
+        } else {
+          compactEV.textContent = '过曝 ' + Math.abs(evDiff).toFixed(1) + ' EV';
+          compactEV.className = 'result-ev over';
+        }
       }
 
       // Update preview text
