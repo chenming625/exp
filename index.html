@@ -986,6 +986,14 @@
         </div>
 
         <div class="preview-area">
+          <!-- SVG 运动模糊滤镜 -->
+          <svg style="position:absolute;width:0;height:0;pointer-events:none;" aria-hidden="true">
+            <defs>
+              <filter id="motionBlurX" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="0,0" />
+              </filter>
+            </defs>
+          </svg>
           <img class="preview-image" id="previewImage" src="" alt="预览">
           <canvas id="noiseCanvas" style="position:absolute;top:0;left:0;width:100%;height:280px;border-radius:8px;pointer-events:none;z-index:2;"></canvas>
           <div class="preview-overlay" id="previewOverlay"></div>
@@ -1026,7 +1034,7 @@
         <div class="panel-section">
           <div class="section-title">相机模式</div>
           <div class="mode-grid">
-            <button class="mode-btn" data-mode="P">
+            <button class="mode-btn active" data-mode="P">
               <span class="mode-letter">P</span>
               <span class="mode-name">程序自动</span>
             </button>
@@ -1038,7 +1046,7 @@
               <span class="mode-letter">Tv</span>
               <span class="mode-name">快门优先</span>
             </button>
-            <button class="mode-btn active" data-mode="M">
+            <button class="mode-btn" data-mode="M">
               <span class="mode-letter">M</span>
               <span class="mode-name">手动模式</span>
             </button>
@@ -1127,7 +1135,7 @@
             <div class="base-params-col">
               <div class="section-title">场景基准参数</div>
               <div id="baseParams" style="font-family: 'Orbitron', monospace; font-size: 0.9rem; color: var(--text-secondary);">
-                ISO 800 | 1/60s | f/4
+                ISO 400 | 1/4000s | f/4.0
               </div>
             </div>
             <div class="result-summary">
@@ -1183,42 +1191,47 @@
       A: {
         name: '晴天户外人像',
         icon: '☀️',
-        base: { iso: 100, shutter: -250, aperture: 2.8 },  // 1/250s
-        ev: 12 // 阳光充足场景EV值
+        base: { iso: 100, shutter: -4000, aperture: 4.0 },  // 1/4000s
+        ev: 16, // 阳光充足场景EV值
+        pStartingIdx: 2  // f/2.0 — 人像偏好大光圈虚化
       },
       B: {
         name: '室内弱光静物',
         icon: '🏠',
         base: { iso: 800, shutter: -60, aperture: 4 },  // 1/60s
-        ev: 10 // 室内场景EV值
+        ev: 10, // 室内场景EV值
+        pStartingIdx: 1  // f/1.4 — 弱光环境偏好最大光圈
       },
       C: {
         name: '运动抓拍',
         icon: '🏃',
         base: { iso: 400, shutter: -1000, aperture: 5.6 },  // 1/1000s
-        ev: 14 // 明亮运动场景EV值
+        ev: 14, // 明亮运动场景EV值
+        pStartingIdx: 5  // f/5.6 — 运动需要高速快门，平衡景深
       },
       D: {
         name: '夜景风光',
         icon: '🌃',
         base: { iso: 3200, shutter: 15, aperture: 2.8 },  // 15s
-        ev: 8 // 极暗夜景EV值
+        ev: 8, // 极暗夜景EV值
+        pStartingIdx: 3  // f/2.8 — 夜景需要大光圈进光
       },
       E: {
         name: '晴天户外风光',
         icon: '🏔️',
         base: { iso: 100, shutter: -125, aperture: 8 },  // 1/125s, f/8
-        ev: 13 // 晴天风光EV值（小光圈大景深）
+        ev: 13, // 晴天风光EV值（小光圈大景深）
+        pStartingIdx: 6  // f/8 — 风光偏好小光圈大景深
       }
     };
 
     // ========== State ==========
     let state = {
-      mode: 'M',
+      mode: 'P',
       scene: 'A',
       aperture: 4.0,
-      shutter: -60,  // 1/60s
-      iso: 800,
+      shutter: -4000,  // 1/4000s
+      iso: 400,
       evComp: 0,
       error: null
     };
@@ -1354,54 +1367,59 @@
 
       switch (mode) {
         case 'P':
-          // P mode: auto balance aperture and shutter, user sets ISO
+          // P mode: 自动平衡光圈和快门，用户设置 ISO
           iso = state.iso;
-          // P档自动调整光圈和快门，配合evComp实现曝光补偿
-          // 从中间光圈开始计算
-          let pApertureIdx = Math.floor(APERTURES.length / 2);
-          let pShutter = 1;
-          let found = false;
+          // 每个场景有不同的偏好光圈起始点，向外搜索所有合理组合
+          const startIdx = SCENES[state.scene].pStartingIdx;
+          const candidates = [];
+          let bestFallback = null;
+          let bestFallbackDiff = Infinity;
 
-          // 迭代找到合适的参数组合
-          for (let i = 0; i < APERTURES.length; i++) {
-            const testAperture = APERTURES[pApertureIdx];
-            const testApertureEV = 2 * Math.log2(testAperture);
-            const testShutterEV = targetEV - testApertureEV - (-Math.log2(iso / 100));
-            const testShutterSeconds = Math.pow(2, -testShutterEV);
+          // 从场景偏好光圈开始，逐步向外搜索
+          for (let offset = 0; offset < APERTURES.length; offset++) {
+            const idxCandidates = [];
+            if (startIdx - offset >= 0) idxCandidates.push(startIdx - offset);
+            if (offset > 0 && startIdx + offset < APERTURES.length) idxCandidates.push(startIdx + offset);
 
-            const closestShutter = findClosestShutter(testShutterSeconds);
-            const closestShutterSec = closestShutter > 0 ? closestShutter : 1 / (-closestShutter);
+            for (const idx of idxCandidates) {
+              const testAperture = APERTURES[idx];
+              const testApertureEV = 2 * Math.log2(testAperture);
+              const testShutterEV = targetEV - testApertureEV - (-Math.log2(iso / 100));
+              const testShutterSeconds = Math.pow(2, -testShutterEV);
 
-            // 计算实际EV与目标EV的偏差
-            const actualEV = 2 * Math.log2(testAperture) + Math.log2(1 / closestShutterSec) + (-Math.log2(iso / 100));
-            const evDiff = Math.abs(actualEV - targetEV);
-
-            if (evDiff <= 0.5) {
-              aperture = testAperture;
-              shutter = closestShutter;
-              found = true;
-              break;
-            }
-          }
-
-          if (!found) {
-            // 如果没找到完美匹配，选择偏差最小的
-            let minDiff = Infinity;
-            for (let i = 0; i < APERTURES.length; i++) {
-              const testAperture = APERTURES[i];
-              const testShutterSeconds = Math.pow(2, -(targetEV - 2 * Math.log2(testAperture) - (-Math.log2(iso / 100))));
               const closestShutter = findClosestShutter(testShutterSeconds);
+              if (closestShutter === null) continue;
+
               const closestShutterSec = closestShutter > 0 ? closestShutter : 1 / (-closestShutter);
               const actualEV = 2 * Math.log2(testAperture) + Math.log2(1 / closestShutterSec) + (-Math.log2(iso / 100));
               const evDiff = Math.abs(actualEV - targetEV);
-              if (evDiff < minDiff) {
-                minDiff = evDiff;
-                aperture = testAperture;
-                shutter = closestShutter;
+
+              // 记录所有偏差 ≤0.67 EV 的候选组合
+              if (evDiff <= 0.67) {
+                candidates.push({ aperture: testAperture, shutter: closestShutter, diff: evDiff });
+              }
+
+              // 保留最佳候选作为兜底
+              if (evDiff < bestFallbackDiff) {
+                bestFallbackDiff = evDiff;
+                bestFallback = { aperture: testAperture, shutter: closestShutter };
               }
             }
+
+            // 如果已经收集到足够多的候选，可以提前停止
+            if (candidates.length >= 6) break;
           }
 
+          if (candidates.length > 0) {
+            // 从候选中随机选取一个
+            const picked = candidates[Math.floor(Math.random() * candidates.length)];
+            aperture = picked.aperture;
+            shutter = picked.shutter;
+          } else {
+            // 兜底：使用最佳匹配
+            aperture = bestFallback.aperture;
+            shutter = bestFallback.shutter;
+          }
           autoCalc = { aperture: true, shutter: true };
           break;
 
@@ -1746,13 +1764,32 @@
       const brightness = Math.pow(2, -evDiff);
       const finalBrightness = Math.max(0.05, Math.min(8, brightness));
 
+      // 场景C运动模糊：根据快门速度计算水平模糊量
+      function getFilterString() {
+        let filter = `brightness(${finalBrightness})`;
+        if (state.scene === 'C') {
+          const shutterSec = shutter > 0 ? shutter : 1 / (-shutter);
+          // 以 1/500s 为基准（快门慢于 1/500s 开始出现运动模糊）
+          // blurPx = log2(shutterSec / (1/500)) * 5
+          const blurPx = Math.max(0, Math.log2(500 * shutterSec) * 5);
+          if (blurPx > 0.3) {
+            const blurFilter = document.getElementById('motionBlurX');
+            if (blurFilter && blurFilter.children[0]) {
+              blurFilter.children[0].setAttribute('stdDeviation', blurPx + ',0');
+              filter += ' url(#motionBlurX)';
+            }
+          }
+        }
+        return filter;
+      }
+
       // 当场景切换时，重新加载图片
       const newSrc = SCENE_IMAGES[state.scene] || SCENE_IMAGES.A;
       const sceneChanged = (img.dataset.scene !== state.scene);
 
       if (sceneChanged) {
         img.dataset.scene = state.scene;
-        img.style.filter = `brightness(${finalBrightness})`;
+        img.style.filter = getFilterString();
 
         // 必须先设置 onload 再设置 src，防止缓存图片同步加载导致 onload 不触发
         img.onload = function() {
@@ -1763,8 +1800,8 @@
         };
         img.src = newSrc;
       } else {
-        // 同一场景只更新亮度滤镜
-        img.style.filter = `brightness(${finalBrightness})`;
+        // 同一场景只更新亮度滤镜（含运动模糊）
+        img.style.filter = getFilterString();
 
         // 直接更新直方图
         renderHistogram(evDiff);
@@ -1811,7 +1848,7 @@
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     }
 
-    // 从图片像素计算 RGB 三通道 + 灰度直方图（含曝光调整）
+    // 从图片像素计算灰度直方图（含曝光调整）
     function computeAllHistograms(evDiff) {
       const img = document.getElementById('previewImage');
       if (!img || !img.complete || img.naturalWidth === 0) return null;
@@ -2102,6 +2139,11 @@
             state.iso = sceneBase.iso;
             state.evComp = 0; // 重置曝光补偿
           }
+          // P档：默认 ISO 400
+          if (newMode === 'P') {
+            state.iso = 400;
+            state.evComp = 0;
+          }
           state.mode = newMode;
           updateUI();
         });
@@ -2179,6 +2221,8 @@
         switch (e.key.toUpperCase()) {
           case 'P':
             state.mode = 'P';
+            state.iso = 400;
+            state.evComp = 0;
             break;
           case 'A':
             state.mode = 'Av';
@@ -2225,11 +2269,7 @@
     function init() {
       setupEventListeners();
       updateUI();
-      // 初始化直方图
-      const ev = calculateEV(state.aperture, state.shutter, state.iso);
-      const sceneEV = getSceneEV(state.scene);
-      const evDiff = ev - sceneEV;
-      renderHistogram(evDiff);
+      // 直方图由 updatePreview 中的 onload 回调触发，无需在这里重复调用
     }
 
     document.addEventListener('DOMContentLoaded', init);
